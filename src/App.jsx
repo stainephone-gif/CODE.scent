@@ -55,7 +55,7 @@ const I18N = {
     resetAuto: "↺ вернуть значения из кода",
     diffuse: "▶ РАСПЫЛИТЬ", stop: "■ СТОП",
     diffuseHint: (s) => `Распыление длится ${s} с. Нажмите ещё раз, чтобы остановить раньше.`,
-    notConnected: "Диффузор не подключён — аромат не будет выпущен.",
+    notConnected: "Диффузор не подключён — аромата не будет.",
     connectNow: "Подключить",
     cmdLabel: "Команда USB",
     emptyLine1: "Мёртвые языки нельзя запустить.",
@@ -64,6 +64,7 @@ const I18N = {
     overlayText: "Выберите язык программирования на аромадиффузоре и вставьте перфокарту в щель устройства в нижней части",
     ok: "OK",
     next: "ДАЛЕЕ →",
+    close: "ЗАКРЫТЬ",
     helpSteps: [
       "Выберите язык на аромадиффузоре и вставьте его перфокарту в щель внизу устройства.",
       "Выберите тот же язык на экране.",
@@ -139,7 +140,7 @@ const I18N = {
     resetAuto: "↺ restore values from code",
     diffuse: "▶ DIFFUSE", stop: "■ STOP",
     diffuseHint: (s) => `Diffusion lasts ${s} s. Press again to stop early.`,
-    notConnected: "Diffuser not connected — no scent will be released.",
+    notConnected: "Diffuser not connected — no scent.",
     connectNow: "Connect",
     cmdLabel: "USB command",
     emptyLine1: "Dead languages can't be run.",
@@ -148,6 +149,7 @@ const I18N = {
     overlayText: "Choose a programming language on the aroma diffuser and insert the punch card into the slot at the bottom of the device",
     ok: "OK",
     next: "NEXT →",
+    close: "CLOSE",
     helpSteps: [
       "Choose a language on the aroma diffuser and insert its punch card into the slot at the bottom of the device.",
       "Select the same language on screen.",
@@ -197,10 +199,7 @@ function detectUiLang() {
     const q = new URLSearchParams(window.location.search).get("lang");
     if (q === "ru" || q === "en") return q;
   } catch (_) {}
-  try {
-    const saved = localStorage.getItem("codescent.uiLang");
-    if (saved === "ru" || saved === "en") return saved;
-  } catch (_) {}
+  // English by default on every load (not persisted between reloads)
   return "en";
 }
 
@@ -545,10 +544,10 @@ function VSlider({ value, onChange, color, icon, disabled, glow, label }) {
 
   return (
     <div className="sc-slider-col" title={label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", minWidth: "68px", opacity: disabled ? 0.2 : 1 }}>
-      <span style={{ fontSize: "20px", color }} aria-hidden="true">{icon}</span>
+      <span className="sc-slider-icon" style={{ fontSize: "20px", color }} aria-hidden="true">{icon}</span>
       <div className="sc-slider-track sc-focusable" ref={ref} role="slider" tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} onKeyDown={onKey}
         onMouseDown={(e) => { drag.current = true; calc(e); }} onTouchStart={(e) => { drag.current = true; calc(e); }}
-        style={{ width: "28px", height: "130px", background: "#0d0d0d", borderRadius: "14px", position: "relative", cursor: disabled ? "not-allowed" : "ns-resize", border: `1px solid ${value > 0 ? color + "55" : "#2a2a2a"}`, touchAction: "none" }}>
+        style={{ width: "28px", background: "#0d0d0d", borderRadius: "14px", position: "relative", cursor: disabled ? "not-allowed" : "ns-resize", border: `1px solid ${value > 0 ? color + "55" : "#2a2a2a"}`, touchAction: "none" }}>
         <div style={{ position: "absolute", bottom: "3px", left: "3px", right: "3px", height: `calc(${value}% - 6px)`, minHeight: 0, background: `linear-gradient(to top, ${color}18, ${color}88)`, borderRadius: "12px", transition: drag.current ? "none" : "height .35s ease" }} />
         <div style={{ position: "absolute", left: "50%", bottom: `calc(${value}% - 10px)`, transform: "translateX(-50%)", width: "20px", height: "20px", borderRadius: "50%", background: `radial-gradient(circle at 35% 35%, ${color}, ${color}66)`, border: "2px solid #070707", boxShadow: glow && value > 0 ? `0 0 12px ${color}55` : "none", transition: drag.current ? "none" : "bottom .35s ease, box-shadow .4s" }} />
       </div>
@@ -587,7 +586,7 @@ const serviceBtn = { background: "#151515", border: "1px solid #2a2a2a", borderR
 export default function App() {
   const [uiLang, setUiLangState] = useState(detectUiLang);
   const t = I18N[uiLang];
-  const setUiLang = (k) => { setUiLangState(k); try { localStorage.setItem("codescent.uiLang", k); } catch (_) {} };
+  const setUiLang = setUiLangState;
   useEffect(() => { document.documentElement.lang = uiLang; }, [uiLang]);
 
   const [sel, setSel] = useState(null);
@@ -695,6 +694,13 @@ export default function App() {
     return () => clearTimeout(tm);
   }, [isDiffusing, diffuseTimer, sendStop]);
 
+  useEffect(() => {
+    if (!showCfg) return;
+    const onKey = (e) => { if (e.key === "Escape") setShowCfg(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showCfg]);
+
   // Esc / Enter advance the start popups
   useEffect(() => {
     if (!overlay) return;
@@ -710,7 +716,7 @@ export default function App() {
   const channelLabel = (icon, i) => `${icon} ${i + 1}`;
 
   return (
-    <div style={{ "--mono": "'JetBrains Mono',ui-monospace,'Fira Code',monospace", "--serif": "'Cormorant Garamond','Georgia',serif", minHeight: "100vh", background: "#0c0c0c", color: "#e8e8e8", fontFamily: "var(--serif)" }}>
+    <div className="sc-root" style={{ "--mono": "'JetBrains Mono',ui-monospace,'Fira Code',monospace", "--serif": "'Cormorant Garamond','Georgia',serif", display: "flex", flexDirection: "column", overflow: "hidden", background: "#0c0c0c", color: "#e8e8e8", fontFamily: "var(--serif)" }}>
       <style>{`
         @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:100 800;src:url('./JetBrainsMono-VariableFont_wght.ttf') format('truetype')}
         @font-face{font-family:'JetBrains Mono';font-style:italic;font-weight:100 800;src:url('./JetBrainsMono-Italic-VariableFont_wght.ttf') format('truetype')}
@@ -721,37 +727,70 @@ export default function App() {
         @keyframes glowBtn{0%,100%{box-shadow:0 0 10px var(--gc,transparent)}50%{box-shadow:0 0 25px var(--gc,transparent)}}
         @keyframes rise{0%{opacity:0;transform:translateY(0)}12%{opacity:.4}100%{opacity:0;transform:translateY(-60px) scale(.1)}}
         @keyframes nudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-        *{box-sizing:border-box;margin:0}::-webkit-scrollbar{width:3px;height:3px}::-webkit-scrollbar-thumb{background:#2a2a2a;border-radius:2px}textarea:focus,input:focus{outline:none}
+        *{box-sizing:border-box;margin:0}::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:#3a3a3a;border-radius:2px}textarea:focus,input:focus{outline:none}
+        html,body{height:100%;overflow:hidden;background:#0c0c0c}
         textarea::placeholder{color:#666}
         .sc-focusable:focus-visible,button:focus-visible{outline:2px solid #888;outline-offset:2px}
+        /* App always fits the screen: fixed chrome, inner panels scroll */
+        .sc-root{height:100vh;height:100dvh}
+        .sc-scroll{overflow-y:auto;overscroll-behavior:contain}
+        .sc-slider-track{height:clamp(56px,20vh,130px)}
+        .sc-dialog{padding:24px 28px 24px}
+        /* Short screens (landscape tablets / 7" displays) */
+        @media(max-height:760px){
+          .sc-tagline{display:none}
+          .sc-h1{font-size:26px!important}
+          .sc-card-meta{display:none!important}
+          .sc-diffuse-btn>div{padding:12px 18px!important}
+          .sc-slider-track{height:clamp(50px,16vh,110px)}
+        }
+        @media(max-height:560px){
+          .sc-philosophy-row,.sc-diffuse-hint,.sc-pick-label{display:none!important}
+          .sc-mode-hint{display:none!important}
+          .sc-dialog{padding:14px 18px!important}
+          .sc-dialog-icon{font-size:32px!important;margin-bottom:8px!important}
+          .sc-dialog h2{font-size:22px!important;margin-bottom:8px!important}
+          .sc-diffuse-btn>div{padding:8px 14px!important}
+          .sc-slider-icon{display:none}
+        }
+        /* Narrow screens (portrait) */
         @media(max-width:900px){
-          .sc-header{flex-direction:column!important;align-items:flex-start!important;gap:10px!important}
-          .sc-header-right{width:100%;justify-content:space-between!important;flex-wrap:wrap!important;gap:6px!important}
-          .sc-main-grid{grid-template-columns:1fr!important}
+          .sc-header{flex-wrap:wrap!important;gap:8px!important}
+          .sc-header-right{flex-wrap:wrap!important;gap:6px!important}
+          .sc-main-grid{display:flex!important;flex-direction:column!important}
+          .sc-left{flex:1 1 0!important;min-height:90px!important}
+          .sc-mixer{flex:0 1 auto!important;min-height:0!important}
           .sc-cfg-wrap{flex-direction:column!important;gap:8px!important;align-items:stretch!important}
           .sc-cfg-wrap input{width:100%!important;min-width:0!important;padding:10px!important}
           .sc-cfg-wrap button{padding:10px 16px!important;width:100%!important}
-          .sc-slider-row{gap:6px!important}
           .sc-slider-col{min-width:48px!important}
-          .sc-slider-track{height:100px!important;width:34px!important}
           .sc-serial-btns{flex-wrap:wrap!important}
-          .sc-diffuse-btn>div{padding:18px!important}
+          .sc-smell-panel{max-height:30%!important}
         }
-        @media(max-width:500px){
-          .sc-lang-cards{grid-template-columns:1fr!important}
-          .sc-slider-track{height:80px!important}
+        @media(max-width:900px) and (max-height:760px){
+          .sc-main-grid{flex-direction:row!important}
+          .sc-mixer{flex:0 0 260px!important}
+        }
+        @media(max-width:520px){
+          .sc-header-right{width:100%;justify-content:space-between!important}
+          .sc-philosophy-row,.sc-mode-hint,.sc-mixer-title,.sc-diffuse-hint,.sc-pick-label{display:none!important}
+          .sc-lang-name{font-size:16px!important}
+          .sc-lang-top{flex-wrap:wrap!important}
+          .sc-diff-chip{display:none!important}
+          .sc-mixer{flex:0 1 auto!important}
+          .sc-main-grid{flex-direction:column!important}
         }
       `}</style>
 
       {/* HEADER */}
-      <header className="sc-header" style={{ padding: "16px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <header className="sc-header" style={{ flex: "none", padding: "10px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
         <div>
-          <h1 style={{  fontFamily: "var(--serif)", fontSize: "32px", fontWeight: 300, letterSpacing: "3px", color: lang ? lang.color : "#888", transition: "color .5s" }}>CODE.scent</h1>
-          <p style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "2.5px" }}>{t.tagline}</p>
+          <h1 className="sc-h1" style={{ fontFamily: "var(--serif)", fontSize: "32px", fontWeight: 300, letterSpacing: "3px", color: lang ? lang.color : "#888", transition: "color .5s" }}>CODE.scent</h1>
+          <p className="sc-tagline" style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "2.5px" }}>{t.tagline}</p>
         </div>
         <div className="sc-header-right" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
           <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
-          <div title={isDiffusing ? t.diffTitle.on : t.diffTitle.off} style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "12px", background: isDiffusing ? (lang?.color || "#555") + "0e" : "#0a0a0a", border: `1px solid ${isDiffusing ? (lang?.color || "#555") + "40" : "#2a2a2a"}` }}>
+          <div className="sc-diff-chip" title={isDiffusing ? t.diffTitle.on : t.diffTitle.off} style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "12px", background: isDiffusing ? (lang?.color || "#555") + "0e" : "#0a0a0a", border: `1px solid ${isDiffusing ? (lang?.color || "#555") + "40" : "#2a2a2a"}` }}>
             <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: isDiffusing ? lang?.color : "#666", animation: isDiffusing ? "pulse 1.4s infinite" : "none" }} />
             <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: isDiffusing ? lang?.color : "#888", letterSpacing: "1px" }}>{isDiffusing ? t.diff.on : t.diff.off}</span>
           </div>
@@ -768,10 +807,207 @@ export default function App() {
         </div>
       </header>
 
-      {/* CONFIG */}
+      {/* LANGUAGE CARDS */}
+      <div className="sc-pick-label" style={{ flex: "none", padding: "8px 16px 0", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "1px" }}>{t.pickLang}</div>
+      <div className="sc-lang-cards" role="radiogroup" aria-label={t.pickLang} style={{ flex: "none", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "6px", padding: "6px 16px 8px" }}>
+        {Object.entries(LANGS).map(([k, l]) => {
+          const on = sel === k;
+          return (
+            <button key={k} role="radio" aria-checked={on} onClick={() => selectLang(k)} style={{ background: on ? l.dim : "#0e0e0e", border: `1px solid ${on ? l.color + "66" : "#262626"}`, borderRadius: "7px", padding: "8px", minWidth: 0, cursor: "pointer", textAlign: "left", transition: "all .3s", position: "relative", overflow: "hidden" }}>
+              {on && <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "2px", background: l.color }} />}
+              <div className="sc-lang-top" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "4px" }}>
+                <span className="sc-lang-name" style={{ fontFamily: "var(--mono)", fontSize: "20px", whiteSpace: "nowrap", fontWeight: 500, color: on ? l.color : "#aaa" }}>{l.name}</span>
+                <span style={{ fontFamily: "var(--mono)", fontSize: "15px", padding: "1px 5px", borderRadius: "3px", ...STATUS_STYLE[l.status] }}>{t.status[l.status]}</span>
+              </div>
+              <div className="sc-card-meta" style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#aaa", marginTop: "2px" }}>{l.year} · {t.channelsShort(l.channels.length)}</div>
+              <div className="sc-card-meta" style={{ display: "flex", gap: "3px", marginTop: "4px" }}>{l.channels.map((c) => <span key={c.id} style={{ fontSize: "15px", color: on ? l.color : "#bbb", opacity: on ? 1 : .6 }}>{c.icon}</span>)}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* MAIN */}
+      {lang && (
+        <main style={{ flex: "1 1 0", minHeight: 0, display: "flex", flexDirection: "column", padding: "0 16px 10px", animation: "fadeIn .35s" }}>
+          <div className="sc-philosophy-row" title={`${langText.philosophy} — ${langText.author}`} style={{ flex: "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginBottom: "6px" }}>
+            <span className="sc-philosophy" style={{ fontFamily: "var(--serif)", fontSize: "20px", fontWeight: 300, fontStyle: "italic", color: "#aaa" }}>{langText.philosophy}</span>
+            <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", marginLeft: "8px" }}>{langText.author}</span>
+          </div>
+
+          <div style={{ flex: "none", display: "flex", alignItems: "center", gap: "4px 12px", flexWrap: "wrap", marginBottom: "8px" }}>
+          <div role="tablist" style={{ display: "flex" }}>
+            {[{ k: "sample", l: t.modeSample(lang.ext) }, { k: "custom", l: t.modeCustom }].map((m) => (
+              <button key={m.k} role="tab" aria-selected={mode === m.k} onClick={() => { setMode(m.k); setOverrides({}); }} style={{ background: mode === m.k ? lang.color + "18" : "#0e0e0e", border: `1px solid ${mode === m.k ? lang.color + "55" : "#2a2a2a"}`, borderRadius: m.k === "sample" ? "4px 0 0 4px" : "0 4px 4px 0", padding: "6px 14px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", color: mode === m.k ? lang.color : "#999" }}>{m.l}</button>
+            ))}
+          </div>
+          <div className="sc-mode-hint" style={{ flex: "1 1 260px", minWidth: 0 }}><Hint>{mode === "sample" ? t.modeHintSample : t.modeHintCustom}</Hint></div>
+          </div>
+
+          <div className="sc-main-grid" style={{ flex: "1 1 0", minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr) 300px", gridTemplateRows: "minmax(0, 1fr)", gap: "10px" }}>
+            {/* LEFT */}
+            <div className="sc-left" style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0, minHeight: 0 }}>
+              {mode === "sample" ? (
+                <pre className="sc-code-pre" style={{ flex: "1 1 0", minHeight: "60px", background: "#111", border: `1px solid ${lang.color}22`, borderRadius: "6px", padding: "11px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: "1.6", color: "#aaa", overflow: "auto", margin: 0, position: "relative" }}>
+                  <span style={{ position: "absolute", top: "4px", right: "8px", fontSize: "15px", color: lang.color + "66", letterSpacing: "1.5px" }}>{lang.ext}</span>
+                  {lang.sample}
+                </pre>
+              ) : (
+                <div style={{ position: "relative", flex: "1 1 0", minHeight: "60px", display: "flex" }}>
+                  <textarea value={custom} onChange={(e) => { setCustom(e.target.value); setOverrides({}); }} placeholder={t.placeholder(lang.name)} spellCheck={false} autoFocus aria-label={t.modeCustom}
+                    style={{ width: "100%", height: "100%", resize: "none", background: "#111", border: `1px solid ${lang.color}44`, borderRadius: "6px", padding: "11px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: "1.6", color: "#ccc", whiteSpace: "pre", tabSize: 4 }} />
+                  {custom.trim() && <span style={{ position: "absolute", top: "4px", right: "8px", fontFamily: "var(--mono)", fontSize: "15px", color: lang.color + "88" }}>{t.lines(custom.split("\n").filter((l) => l.trim()).length)}</span>}
+                </div>
+              )}
+
+              {isPython && analysis && analysis.smells.length > 0 && (
+                <div className="sc-smell-panel sc-scroll" style={{ flex: "0 1 auto", minHeight: "48px", maxHeight: "40%", animation: "fadeIn .25s", background: "#0f0707", border: `1px solid ${SMELL_CHANNEL.color}33`, borderRadius: "5px", padding: "8px" }}>
+                  <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: SMELL_CHANNEL.color, letterSpacing: "2px", marginBottom: "2px" }}>{t.smellTitle(analysis.smellScore)}</div>
+                  <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", marginBottom: "4px" }}>{t.smellIntro}</div>
+                  {analysis.smells.map((s, i) => (
+                    <div key={i} style={{ display: "flex", gap: "6px", alignItems: "baseline", padding: "3px 0" }}>
+                      <span style={{ fontFamily: "var(--mono)", fontSize: "20px", color: SMELL_CHANNEL.color, minWidth: "28px", textAlign: "right" }}>+{s.weight}%</span>
+                      <span style={{ fontFamily: "var(--mono)", fontSize: "20px", color: "#bbb", lineHeight: "1.4" }}>{s.text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {isPython && analysis && analysis.smells.length === 0 && (
+                <div style={{ flex: "none", fontFamily: "var(--mono)", fontSize: "15px", color: "#70c080", padding: "6px 8px", background: "#081208", borderRadius: "4px", border: "1px solid #1a3a1a" }}>{t.clean}</div>
+              )}
+            </div>
+
+            {/* RIGHT: MIXER */}
+            <div className="sc-mixer" style={{ background: "#111", border: `1px solid ${lang.color}22`, borderRadius: "7px", padding: "10px", display: "flex", flexDirection: "column", gap: "8px", minHeight: 0, overflow: "hidden" }}>
+              <div className="sc-scroll" style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div className="sc-mixer-title" style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#bbb", letterSpacing: "2px", textAlign: "center" }}>{t.mixer(lang.name.toUpperCase())}</div>
+
+              <div className="sc-slider-row" style={{ flex: "none", display: "flex", justifyContent: "center", gap: "6px", position: "relative" }}>
+                {isDiffusing && <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>{Array.from({ length: 6 }).map((_, i) => <div key={i} style={{ position: "absolute", bottom: 0, left: `${8 + Math.random() * 84}%`, width: "3px", height: "3px", borderRadius: "50%", background: lang.color, opacity: 0, animation: `rise 2s ease-out ${i * .35}s infinite`, filter: "blur(1px)" }} />)}</div>}
+                {lang.channels.map((ch, i) => (
+                  <VSlider key={ch.id} value={getVal(ch.id)} onChange={(v) => setOverrides((p) => ({ ...p, [ch.id]: v }))} color={lang.color} icon={ch.icon} glow={isDiffusing} label={channelLabel(ch.icon, i)} />
+                ))}
+                <div style={{ width: "1px", background: "#333", margin: "20px 2px", alignSelf: "stretch" }} />
+                <VSlider value={smellVal} onChange={(v) => setOverrides((p) => ({ ...p, 4: v }))} color={SMELL_CHANNEL.color} icon={SMELL_CHANNEL.icon} glow={isDiffusing && smellVal > 15} label={t.smellTitle(smellVal)} />
+              </div>
+
+              <Hint>{t.mixerHint}{!isPython && <><br />{t.smellPythonOnly}</>}</Hint>
+              {hasOverrides && !isDiffusing && (
+                <button onClick={() => setOverrides({})} style={{ ...serviceBtn, alignSelf: "center", color: lang.color, borderColor: lang.color + "44" }}>{t.resetAuto}</button>
+              )}
+
+
+              </div>
+
+              {!isConnected && (
+                <div role="status" style={{ flex: "none", display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px", padding: "6px 8px", background: "#1a1408", border: "1px solid #c0a04055", borderRadius: "5px" }}>
+                  <span style={{ flex: "1 1 120px", fontFamily: "var(--mono)", fontSize: "15px", color: "#e0c070", lineHeight: 1.35 }}>⚠ {errText || t.notConnected}</span>
+                  <button onClick={() => serialConn.connect(serialCfg)} disabled={conn.status === CONN.connecting} style={{ ...serviceBtn, padding: "4px 10px", color: "#e0c070", borderColor: "#c0a04066" }}>
+                    {conn.status === CONN.connecting ? "…" : t.connectNow}
+                  </button>
+                </div>
+              )}
+
+              <button className="sc-diffuse-btn" onClick={handleDiffuse} style={{ flex: "none", background: isDiffusing ? lang.color + "20" : lang.color + "15", border: `3px solid ${isDiffusing ? lang.color : lang.color + "60"}`, borderRadius: "10px", padding: "0", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "22px", fontWeight: 700, color: isDiffusing ? "#fff" : lang.color, letterSpacing: "5px", transition: "all .4s", "--gc": isDiffusing ? lang.color + "40" : "transparent", animation: isDiffusing ? "glowBtn 2s infinite" : "none", position: "relative", overflow: "hidden" }}>
+                {isDiffusing && <div style={{ position: "absolute", top: 0, left: 0, bottom: 0, width: `${(diffuseTimer / DIFFUSE_DURATION) * 100}%`, background: lang.color + "30", transition: "width 1s linear" }} />}
+                <div style={{ position: "relative", padding: "18px 24px", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
+                  <span>{isDiffusing ? t.stop : t.diffuse}</span>
+                  {isDiffusing && <span style={{ fontSize: "18px", opacity: 0.8, fontVariantNumeric: "tabular-nums", minWidth: "22px" }}>{diffuseTimer}s</span>}
+                </div>
+              </button>
+              <div className="sc-diffuse-hint" style={{ flex: "none", fontFamily: "var(--mono)", fontSize: "15px", color: "#888", textAlign: "center" }}>{t.diffuseHint(DIFFUSE_DURATION)}</div>
+
+            </div>
+          </div>
+
+        </main>
+      )}
+
+      {/* EMPTY */}
+      {!lang && (
+        <div className="sc-scroll" style={{ flex: "1 1 0", minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px", animation: "fadeIn .5s" }}>
+          <p style={{ fontFamily: "var(--mono)", fontSize: "18px", color: "#ccc", textAlign: "center", marginBottom: "24px", animation: "nudge 2.4s ease-in-out infinite" }}>{t.emptyCta}</p>
+          <p style={{ fontFamily: "var(--serif)", fontSize: "20px", fontWeight: 300, color: "#888", fontStyle: "italic", textAlign: "center", lineHeight: "1.9" }}>
+            {t.emptyLine1}<br />{t.emptyLine2}
+          </p>
+          <p style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#888", letterSpacing: "4px", marginTop: "14px" }}>PYTHON · FORTRAN I · COBOL</p>
+          <div style={{ display: "flex", gap: "4px", marginTop: "28px" }}>
+            {[LANGS.python.color, LANGS.python.color, LANGS.fortran.color, SMELL_CHANNEL.color, LANGS.cobol.color, LANGS.cobol.color].map((c, i) => (
+              <div key={i} style={{ width: "22px", height: "3px", background: c, opacity: 0.2, borderRadius: "1px" }} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* POPUP 1: HOW IT WORKS */}
+      {(overlay === "help" || overlay === "helpOnly") && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "fadeIn .3s", padding: "12px" }}>
+          <div role="dialog" aria-modal="false" className="sc-dialog" style={{ display: "flex", flexDirection: "column", background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", maxWidth: "560px", width: "100%", maxHeight: "100%", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
+            <div style={{ flex: "none", display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
+              <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
+            </div>
+            <div className="sc-scroll" style={{ flex: "1 1 auto", minHeight: 0 }}>
+            <h2 style={{ fontFamily: "var(--serif)", fontSize: "28px", fontWeight: 400, marginBottom: "14px" }}>{t.help}</h2>
+            <ol style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "10px", textAlign: "left" }}>
+              {t.helpSteps.map((st, i) => (
+                <li key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.5, color: "#ccc" }}>
+                  <span style={{ flexShrink: 0, width: "24px", height: "24px", borderRadius: "50%", border: "1px solid #555", display: "flex", alignItems: "center", justifyContent: "center", color: "#eee" }}>{i + 1}</span>
+                  <span>{st}</span>
+                </li>
+              ))}
+            </ol>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "14px 0 0", textAlign: "left", borderTop: "1px solid #2a2a2a", paddingTop: "12px" }}>
+              {t.legend.map(([sym, txt], i) => (
+                <div key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#aaa" }}>
+                  <span style={{ flexShrink: 0, minWidth: "34px", textAlign: "center", color: "#eee" }}>{sym}</span>
+                  <span>{txt}</span>
+                </div>
+              ))}
+            </div>
+            </div>
+            <div style={{ flex: "none", paddingTop: "14px" }}>
+            <button autoFocus onClick={advanceOverlay} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#333"; e.currentTarget.style.borderColor = "#888"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "#222"; e.currentTarget.style.borderColor = "#555"; }}>
+              {overlay === "help" ? t.next : t.ok}
+            </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP 2: CHOOSE LANGUAGE ON DIFFUSER + INSERT PUNCH CARD */}
+      {overlay === "card" && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "fadeIn .3s", padding: "12px" }}>
+          <div role="dialog" aria-modal="false" className="sc-dialog" style={{ display: "flex", flexDirection: "column", background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", maxWidth: "380px", width: "100%", maxHeight: "100%", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
+            <div style={{ flex: "none", display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
+              <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
+            </div>
+            <div className="sc-scroll" style={{ flex: "1 1 auto", minHeight: 0 }}>
+            <div className="sc-dialog-icon" style={{ fontSize: "48px", marginBottom: "16px" }} aria-hidden="true">&#x1F4C7;</div>
+            <p style={{ fontFamily: "var(--serif)", fontSize: "22px", color: "#e8e8e8", lineHeight: 1.5 }}>
+              {t.overlayText}
+            </p>
+            </div>
+            <div style={{ flex: "none", paddingTop: "14px" }}>
+            <button autoFocus onClick={advanceOverlay} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#333"; e.currentTarget.style.borderColor = "#888"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "#222"; e.currentTarget.style.borderColor = "#555"; }}>
+              {t.ok}
+            </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIG (popup) */}
       {showCfg && (
-        <div style={{ margin: "10px 16px", padding: "12px", background: "#131313", border: "1px solid #282828", borderRadius: "6px", animation: "fadeIn .25s" }}>
-          <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#ddd", letterSpacing: "1px", marginBottom: "8px" }}>⚙ {t.settings}</div>
+        <div onClick={() => setShowCfg(false)} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: "12px", animation: "fadeIn .25s" }}>
+        <div role="dialog" aria-modal="true" aria-label={t.settings} onClick={(e) => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", width: "100%", maxWidth: "640px", maxHeight: "100%", background: "#131313", border: "1px solid #333", borderRadius: "10px", padding: "12px", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
+          <div style={{ flex: "none", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+            <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#ddd", letterSpacing: "1px" }}>⚙ {t.settings}</span>
+            <button onClick={() => setShowCfg(false)} style={iconBtn} aria-label={t.close} title={t.close}>✕</button>
+          </div>
+          <div className="sc-scroll" style={{ flex: "1 1 auto", minHeight: 0 }}>
           <div className="sc-cfg-wrap" style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
             <label><div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#bbb", marginBottom: "2px" }}>{t.baud}</div>
             <input value={serialCfg.baudRate} inputMode="numeric" onChange={(e) => setSerialCfg({ ...serialCfg, baudRate: e.target.value })} disabled={isConnected} style={{ background: "#151515", border: "1px solid #2a2a2a", borderRadius: "3px", padding: "6px 8px", color: "#ccc", fontFamily: "var(--mono)", fontSize: "15px", width: "110px", opacity: isConnected ? 0.4 : 1 }} /></label>
@@ -822,184 +1058,11 @@ export default function App() {
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* LANGUAGE CARDS */}
-      <div style={{ padding: "12px 16px 0", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "1px" }}>{t.pickLang}</div>
-      <div className="sc-lang-cards" role="radiogroup" aria-label={t.pickLang} style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px", padding: "6px 16px 12px" }}>
-        {Object.entries(LANGS).map(([k, l]) => {
-          const on = sel === k;
-          return (
-            <button key={k} role="radio" aria-checked={on} onClick={() => selectLang(k)} style={{ background: on ? l.dim : "#0e0e0e", border: `1px solid ${on ? l.color + "66" : "#262626"}`, borderRadius: "7px", padding: "10px 8px", cursor: "pointer", textAlign: "left", transition: "all .3s", position: "relative", overflow: "hidden" }}>
-              {on && <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "2px", background: l.color }} />}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "4px" }}>
-                <span style={{ fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 500, color: on ? l.color : "#aaa" }}>{l.name}</span>
-                <span style={{ fontFamily: "var(--mono)", fontSize: "15px", padding: "1px 5px", borderRadius: "3px", ...STATUS_STYLE[l.status] }}>{t.status[l.status]}</span>
-              </div>
-              <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#aaa", marginTop: "2px" }}>{l.year} · {t.channelsShort(l.channels.length)}</div>
-              <div style={{ display: "flex", gap: "3px", marginTop: "4px" }}>{l.channels.map((c) => <span key={c.id} style={{ fontSize: "15px", color: on ? l.color : "#bbb", opacity: on ? 1 : .6 }}>{c.icon}</span>)}</div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* MAIN */}
-      {lang && (
-        <div style={{ padding: "0 16px 60px", animation: "fadeIn .35s" }}>
-          <div style={{ display: "flex", gap: "8px", alignItems: "baseline", marginBottom: "10px", flexWrap: "wrap" }}>
-            <span className="sc-philosophy" style={{ fontFamily: "var(--serif)", fontSize: "20px", fontWeight: 300, fontStyle: "italic", color: "#aaa" }}>{langText.philosophy}</span>
-            <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999" }}>{langText.author}</span>
           </div>
-
-          <div role="tablist" style={{ display: "flex", marginBottom: "6px" }}>
-            {[{ k: "sample", l: t.modeSample(lang.ext) }, { k: "custom", l: t.modeCustom }].map((m) => (
-              <button key={m.k} role="tab" aria-selected={mode === m.k} onClick={() => { setMode(m.k); setOverrides({}); }} style={{ background: mode === m.k ? lang.color + "18" : "#0e0e0e", border: `1px solid ${mode === m.k ? lang.color + "55" : "#2a2a2a"}`, borderRadius: m.k === "sample" ? "4px 0 0 4px" : "0 4px 4px 0", padding: "6px 14px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", color: mode === m.k ? lang.color : "#999" }}>{m.l}</button>
-            ))}
-          </div>
-          <Hint style={{ marginBottom: "10px" }}>{mode === "sample" ? t.modeHintSample : t.modeHintCustom}</Hint>
-
-          <div className="sc-main-grid" style={{ display: "grid", gridTemplateColumns: "1fr 300px", gap: "12px" }}>
-            {/* LEFT */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0 }}>
-              {mode === "sample" ? (
-                <pre className="sc-code-pre" style={{ background: "#111", border: `1px solid ${lang.color}22`, borderRadius: "6px", padding: "11px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: "1.6", color: "#aaa", overflowX: "auto", overflowY: "auto", maxHeight: "260px", margin: 0, position: "relative" }}>
-                  <span style={{ position: "absolute", top: "4px", right: "8px", fontSize: "15px", color: lang.color + "66", letterSpacing: "1.5px" }}>{lang.ext}</span>
-                  {lang.sample}
-                </pre>
-              ) : (
-                <div style={{ position: "relative" }}>
-                  <textarea value={custom} onChange={(e) => { setCustom(e.target.value); setOverrides({}); }} placeholder={t.placeholder(lang.name)} spellCheck={false} autoFocus aria-label={t.modeCustom}
-                    style={{ width: "100%", minHeight: "260px", resize: "vertical", background: "#111", border: `1px solid ${lang.color}44`, borderRadius: "6px", padding: "11px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: "1.6", color: "#ccc", whiteSpace: "pre", tabSize: 4 }} />
-                  {custom.trim() && <span style={{ position: "absolute", top: "4px", right: "8px", fontFamily: "var(--mono)", fontSize: "15px", color: lang.color + "88" }}>{t.lines(custom.split("\n").filter((l) => l.trim()).length)}</span>}
-                </div>
-              )}
-
-              {isPython && analysis && analysis.smells.length > 0 && (
-                <div className="sc-smell-panel" style={{ animation: "fadeIn .25s", background: "#0f0707", border: `1px solid ${SMELL_CHANNEL.color}33`, borderRadius: "5px", padding: "8px" }}>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: SMELL_CHANNEL.color, letterSpacing: "2px", marginBottom: "2px" }}>{t.smellTitle(analysis.smellScore)}</div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", marginBottom: "4px" }}>{t.smellIntro}</div>
-                  {analysis.smells.map((s, i) => (
-                    <div key={i} style={{ display: "flex", gap: "6px", alignItems: "baseline", padding: "3px 0" }}>
-                      <span style={{ fontFamily: "var(--mono)", fontSize: "20px", color: SMELL_CHANNEL.color, minWidth: "28px", textAlign: "right" }}>+{s.weight}%</span>
-                      <span style={{ fontFamily: "var(--mono)", fontSize: "20px", color: "#bbb", lineHeight: "1.4" }}>{s.text}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {isPython && analysis && analysis.smells.length === 0 && (
-                <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#70c080", padding: "6px 8px", background: "#081208", borderRadius: "4px", border: "1px solid #1a3a1a" }}>{t.clean}</div>
-              )}
-            </div>
-
-            {/* RIGHT: MIXER */}
-            <div className="sc-mixer" style={{ background: "#111", border: `1px solid ${lang.color}22`, borderRadius: "7px", padding: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#bbb", letterSpacing: "2px", textAlign: "center" }}>{t.mixer(lang.name.toUpperCase())}</div>
-
-              <div className="sc-slider-row" style={{ display: "flex", justifyContent: "center", gap: "6px", position: "relative" }}>
-                {isDiffusing && <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>{Array.from({ length: 6 }).map((_, i) => <div key={i} style={{ position: "absolute", bottom: 0, left: `${8 + Math.random() * 84}%`, width: "3px", height: "3px", borderRadius: "50%", background: lang.color, opacity: 0, animation: `rise 2s ease-out ${i * .35}s infinite`, filter: "blur(1px)" }} />)}</div>}
-                {lang.channels.map((ch, i) => (
-                  <VSlider key={ch.id} value={getVal(ch.id)} onChange={(v) => setOverrides((p) => ({ ...p, [ch.id]: v }))} color={lang.color} icon={ch.icon} glow={isDiffusing} label={channelLabel(ch.icon, i)} />
-                ))}
-                <div style={{ width: "1px", background: "#333", margin: "20px 2px", alignSelf: "stretch" }} />
-                <VSlider value={smellVal} onChange={(v) => setOverrides((p) => ({ ...p, 4: v }))} color={SMELL_CHANNEL.color} icon={SMELL_CHANNEL.icon} glow={isDiffusing && smellVal > 15} label={t.smellTitle(smellVal)} />
-              </div>
-
-              <Hint>{t.mixerHint}{!isPython && <><br />{t.smellPythonOnly}</>}</Hint>
-              {hasOverrides && !isDiffusing && (
-                <button onClick={() => setOverrides({})} style={{ ...serviceBtn, alignSelf: "center", color: lang.color, borderColor: lang.color + "44" }}>{t.resetAuto}</button>
-              )}
-
-              {!isConnected && (
-                <div role="status" style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "8px", background: "#1a1408", border: "1px solid #c0a04055", borderRadius: "5px" }}>
-                  <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#e0c070", lineHeight: 1.4 }}>⚠ {errText || t.notConnected}</span>
-                  <button onClick={() => serialConn.connect(serialCfg)} disabled={conn.status === CONN.connecting} style={{ ...serviceBtn, alignSelf: "flex-start", color: "#e0c070", borderColor: "#c0a04066" }}>
-                    {conn.status === CONN.connecting ? "…" : t.connectNow}
-                  </button>
-                </div>
-              )}
-
-              <button className="sc-diffuse-btn" onClick={handleDiffuse} style={{ background: isDiffusing ? lang.color + "20" : lang.color + "15", border: `3px solid ${isDiffusing ? lang.color : lang.color + "60"}`, borderRadius: "10px", padding: "0", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "22px", fontWeight: 700, color: isDiffusing ? "#fff" : lang.color, letterSpacing: "5px", transition: "all .4s", "--gc": isDiffusing ? lang.color + "40" : "transparent", animation: isDiffusing ? "glowBtn 2s infinite" : "none", position: "relative", overflow: "hidden" }}>
-                {isDiffusing && <div style={{ position: "absolute", top: 0, left: 0, bottom: 0, width: `${(diffuseTimer / DIFFUSE_DURATION) * 100}%`, background: lang.color + "30", transition: "width 1s linear" }} />}
-                <div style={{ position: "relative", padding: "18px 24px", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
-                  <span>{isDiffusing ? t.stop : t.diffuse}</span>
-                  {isDiffusing && <span style={{ fontSize: "18px", opacity: 0.8, fontVariantNumeric: "tabular-nums", minWidth: "22px" }}>{diffuseTimer}s</span>}
-                </div>
-              </button>
-              <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#888", textAlign: "center" }}>{t.diffuseHint(DIFFUSE_DURATION)}</div>
-
-            </div>
-          </div>
-
-        </div>
-      )}
-
-      {/* EMPTY */}
-      {!lang && (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "32px 16px 44px", animation: "fadeIn .5s" }}>
-          <p style={{ fontFamily: "var(--mono)", fontSize: "18px", color: "#ccc", textAlign: "center", marginBottom: "24px", animation: "nudge 2.4s ease-in-out infinite" }}>{t.emptyCta}</p>
-          <p style={{ fontFamily: "var(--serif)", fontSize: "20px", fontWeight: 300, color: "#888", fontStyle: "italic", textAlign: "center", lineHeight: "1.9" }}>
-            {t.emptyLine1}<br />{t.emptyLine2}
-          </p>
-          <p style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#888", letterSpacing: "4px", marginTop: "14px" }}>PYTHON · FORTRAN I · COBOL</p>
-          <div style={{ display: "flex", gap: "4px", marginTop: "28px" }}>
-            {[LANGS.python.color, LANGS.python.color, LANGS.fortran.color, SMELL_CHANNEL.color, LANGS.cobol.color, LANGS.cobol.color].map((c, i) => (
-              <div key={i} style={{ width: "22px", height: "3px", background: c, opacity: 0.2, borderRadius: "1px" }} />
-            ))}
+          <div style={{ flex: "none", textAlign: "center", paddingTop: "10px" }}>
+            <button onClick={() => setShowCfg(false)} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "8px 32px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "18px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px" }}>{t.close}</button>
           </div>
         </div>
-      )}
-
-      {/* POPUP 1: HOW IT WORKS */}
-      {(overlay === "help" || overlay === "helpOnly") && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "fadeIn .3s", padding: "16px" }}>
-          <div role="dialog" aria-modal="false" style={{ background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", padding: "24px 28px 28px", maxWidth: "560px", width: "100%", maxHeight: "92vh", overflowY: "auto", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
-              <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
-            </div>
-            <h2 style={{ fontFamily: "var(--serif)", fontSize: "28px", fontWeight: 400, marginBottom: "14px" }}>{t.help}</h2>
-            <ol style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "10px", textAlign: "left" }}>
-              {t.helpSteps.map((st, i) => (
-                <li key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.5, color: "#ccc" }}>
-                  <span style={{ flexShrink: 0, width: "24px", height: "24px", borderRadius: "50%", border: "1px solid #555", display: "flex", alignItems: "center", justifyContent: "center", color: "#eee" }}>{i + 1}</span>
-                  <span>{st}</span>
-                </li>
-              ))}
-            </ol>
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "16px 0 22px", textAlign: "left", borderTop: "1px solid #2a2a2a", paddingTop: "12px" }}>
-              {t.legend.map(([sym, txt], i) => (
-                <div key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#aaa" }}>
-                  <span style={{ flexShrink: 0, minWidth: "34px", textAlign: "center", color: "#eee" }}>{sym}</span>
-                  <span>{txt}</span>
-                </div>
-              ))}
-            </div>
-            <button autoFocus onClick={advanceOverlay} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "#333"; e.currentTarget.style.borderColor = "#888"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "#222"; e.currentTarget.style.borderColor = "#555"; }}>
-              {overlay === "help" ? t.next : t.ok}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* POPUP 2: CHOOSE LANGUAGE ON DIFFUSER + INSERT PUNCH CARD */}
-      {overlay === "card" && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "fadeIn .3s", padding: "16px" }}>
-          <div role="dialog" aria-modal="false" style={{ background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", padding: "24px 28px 28px", maxWidth: "380px", width: "100%", maxHeight: "92vh", overflowY: "auto", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
-              <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
-            </div>
-            <div style={{ fontSize: "48px", marginBottom: "16px" }} aria-hidden="true">&#x1F4C7;</div>
-            <p style={{ fontFamily: "var(--serif)", fontSize: "22px", color: "#e8e8e8", lineHeight: 1.5, marginBottom: "24px" }}>
-              {t.overlayText}
-            </p>
-            <button autoFocus onClick={advanceOverlay} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "#333"; e.currentTarget.style.borderColor = "#888"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "#222"; e.currentTarget.style.borderColor = "#555"; }}>
-              {t.ok}
-            </button>
-          </div>
         </div>
       )}
 
