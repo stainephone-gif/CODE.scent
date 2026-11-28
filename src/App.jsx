@@ -57,6 +57,9 @@ const I18N = {
     diffuseHint: (s) => `Распыление длится ${s} с. Нажмите ещё раз, чтобы остановить раньше.`,
     notConnected: "Диффузор не подключён — аромат не будет выпущен.",
     connectNow: "Подключить",
+    askStaff: "Пожалуйста, позовите сотрудника.",
+    staffOn: "Режим оператора включён",
+    staffOff: "Выйти из режима оператора",
     cmdLabel: "Команда USB",
     emptyLine1: "Мёртвые языки нельзя запустить.",
     emptyLine2: "Но можно вдохнуть.",
@@ -75,8 +78,7 @@ const I18N = {
     legend: [
       ["▮", "Ползунок — сила аромата от 0 до 100. Значение считается по коду, но его можно поменять."],
       ["☠", "Запах кода — «горелый» аромат за ошибки и плохие практики (только Python)."],
-      ["USB", "Состояние связи с диффузором: ОК — подключён, НЕТ — не подключён."],
-      ["⚙", "Настройки подключения и сервисные команды (для оператора)."],
+      ["USB", "Состояние связи с диффузором: ОК — подключён, НЕТ — не подключён (позовите сотрудника)."],
     ],
     smell: {
       brackets: (s) => `Несбалансированные скобки: ${s}`,
@@ -142,6 +144,9 @@ const I18N = {
     diffuseHint: (s) => `Diffusion lasts ${s} s. Press again to stop early.`,
     notConnected: "Diffuser not connected — no scent will be released.",
     connectNow: "Connect",
+    askStaff: "Please ask a member of staff.",
+    staffOn: "Staff mode on",
+    staffOff: "Exit staff mode",
     cmdLabel: "USB command",
     emptyLine1: "Dead languages can't be run.",
     emptyLine2: "But they can be inhaled.",
@@ -160,8 +165,7 @@ const I18N = {
     legend: [
       ["▮", "Slider — scent strength from 0 to 100. Calculated from the code, but you can change it."],
       ["☠", "Code smell — a “burnt” scent added for bugs and bad practices (Python only)."],
-      ["USB", "Link to the diffuser: OK — connected, OFF — not connected."],
-      ["⚙", "Connection settings and service commands (for staff)."],
+      ["USB", "Link to the diffuser: OK — connected, OFF — not connected (ask staff)."],
     ],
     smell: {
       brackets: (s) => `Unbalanced brackets: ${s}`,
@@ -203,8 +207,7 @@ function detectUiLang() {
     const saved = localStorage.getItem("codescent.uiLang");
     if (saved === "ru" || saved === "en") return saved;
   } catch (_) {}
-  const nav = (typeof navigator !== "undefined" && navigator.language) || "ru";
-  return nav.toLowerCase().startsWith("ru") ? "ru" : "en";
+  return "en";
 }
 
 // ── Languages ──────────────────────────────────────────────
@@ -604,6 +607,17 @@ export default function App() {
   const [showCfg, setShowCfg] = useState(false);
   const [showOverlay, setShowOverlay] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
+  // Staff mode: hidden from visitors. Toggle by holding the CODE.scent logo
+  // for 2 seconds (or Ctrl+Shift+S). Not persisted — resets on reload.
+  const [staff, setStaff] = useState(false);
+  const pressTimer = useRef(null);
+  const startPress = () => { clearTimeout(pressTimer.current); pressTimer.current = setTimeout(() => setStaff((v) => { if (v) setShowCfg(false); return !v; }), 2000); };
+  const endPress = () => clearTimeout(pressTimer.current);
+  useEffect(() => {
+    const onKey = (e) => { if (e.ctrlKey && e.shiftKey && (e.key === "S" || e.key === "s")) { e.preventDefault(); setStaff((v) => { if (v) setShowCfg(false); return !v; }); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const serialConn = useSerialConnection();
   const conn = serialConn;
@@ -754,7 +768,8 @@ export default function App() {
       {/* HEADER */}
       <header className="sc-header" style={{ padding: "16px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
-          <h1 style={{ fontFamily: "var(--serif)", fontSize: "32px", fontWeight: 300, letterSpacing: "3px", color: lang ? lang.color : "#888", transition: "color .5s" }}>CODE.scent</h1>
+          <h1 onMouseDown={startPress} onMouseUp={endPress} onMouseLeave={endPress} onTouchStart={startPress} onTouchEnd={endPress} onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none",  fontFamily: "var(--serif)", fontSize: "32px", fontWeight: 300, letterSpacing: "3px", color: lang ? lang.color : "#888", transition: "color .5s" }}>CODE.scent</h1>
+          {staff && <button onClick={() => { setStaff(false); setShowCfg(false); }} style={{ ...serviceBtn, padding: "1px 6px", marginTop: "2px", color: "#e0c070", borderColor: "#c0a04066" }} title={t.staffOff}>● {t.staffOn} ✕</button>}
           <p style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "2.5px" }}>{t.tagline}</p>
         </div>
         <div className="sc-header-right" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
@@ -763,21 +778,21 @@ export default function App() {
             <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: isDiffusing ? lang?.color : "#666", animation: isDiffusing ? "pulse 1.4s infinite" : "none" }} />
             <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: isDiffusing ? lang?.color : "#888", letterSpacing: "1px" }}>{isDiffusing ? t.diff.on : t.diff.off}</span>
           </div>
-          <button className="sc-focusable" onClick={handleConnChip} title={errText || t.connTitle[conn.status]} aria-label={t.connTitle[conn.status]}
-            style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "12px", background: "#131313", border: `1px solid ${CONN_COLORS[conn.status]}66`, cursor: "pointer" }}>
+          <button className="sc-focusable" onClick={staff ? handleConnChip : undefined} title={errText || t.connTitle[conn.status]} aria-label={t.connTitle[conn.status]}
+            style={{ cursor: staff ? "pointer" : "default",  display: "flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "12px", background: "#131313", border: `1px solid ${CONN_COLORS[conn.status]}66` }}>
             <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: CONN_COLORS[conn.status], animation: conn.status === CONN.connecting ? "pulse 0.8s infinite" : "none" }} />
             <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: CONN_COLORS[conn.status], letterSpacing: "1px" }}>{t.conn[conn.status]}</span>
           </button>
           <div style={{ display: "flex", gap: "6px" }}>
             <button className="sc-focusable" onClick={() => setShowHelp(true)} style={iconBtn} title={t.help} aria-label={t.help}>?</button>
-            <button className="sc-focusable" onClick={() => setShowCfg(!showCfg)} style={{ ...iconBtn, borderColor: showCfg ? "#888" : "#3a3a3a" }} title={t.settings} aria-label={t.settings} aria-expanded={showCfg}>⚙</button>
+            {staff && <button className="sc-focusable" onClick={() => setShowCfg(!showCfg)} style={{ ...iconBtn, borderColor: showCfg ? "#888" : "#3a3a3a" }} title={t.settings} aria-label={t.settings} aria-expanded={showCfg}>⚙</button>}
             <button className="sc-focusable" onClick={() => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }} style={{ ...iconBtn, fontSize: "14px" }} title={t.fullscreen} aria-label={t.fullscreen}>⛶</button>
           </div>
         </div>
       </header>
 
       {/* CONFIG */}
-      {showCfg && (
+      {staff && showCfg && (
         <div style={{ margin: "10px 16px", padding: "12px", background: "#131313", border: "1px solid #282828", borderRadius: "6px", animation: "fadeIn .25s" }}>
           <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#ddd", letterSpacing: "1px", marginBottom: "8px" }}>⚙ {t.settings}</div>
           <div className="sc-cfg-wrap" style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -789,6 +804,10 @@ export default function App() {
           </div>
           {!isConnected && <Hint style={{ marginTop: "8px" }}>{t.connectHint} {t.baudHint}</Hint>}
           {errText && <div role="alert" style={{ fontFamily: "var(--mono)", fontSize: "15px", color: CONN_COLORS.error, marginTop: "6px" }}>⚠ {errText}</div>}
+
+          <div style={{ marginTop: "8px", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", padding: "5px", background: "#060606", borderRadius: "3px", wordBreak: "break-all", whiteSpace: "pre-wrap" }}>
+            <span style={{ color: "#aaa" }}>{t.cmdLabel}:</span> {isDiffusing ? cmdStr.replace(/\n/g, " · ") : "—"}
+          </div>
 
           {/* SERIAL DIAGNOSTIC LOG */}
           {serialConn.log.length > 0 && (
@@ -916,10 +935,10 @@ export default function App() {
 
               {!isConnected && (
                 <div role="status" style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "8px", background: "#1a1408", border: "1px solid #c0a04055", borderRadius: "5px" }}>
-                  <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#e0c070", lineHeight: 1.4 }}>⚠ {errText || t.notConnected}</span>
-                  <button onClick={() => serialConn.connect(serialCfg)} disabled={conn.status === CONN.connecting} style={{ ...serviceBtn, alignSelf: "flex-start", color: "#e0c070", borderColor: "#c0a04066" }}>
+                  <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#e0c070", lineHeight: 1.4 }}>⚠ {staff ? (errText || t.notConnected) : `${t.notConnected} ${t.askStaff}`}</span>
+                  {staff && <button onClick={() => serialConn.connect(serialCfg)} disabled={conn.status === CONN.connecting} style={{ ...serviceBtn, alignSelf: "flex-start", color: "#e0c070", borderColor: "#c0a04066" }}>
                     {conn.status === CONN.connecting ? "…" : t.connectNow}
-                  </button>
+                  </button>}
                 </div>
               )}
 
@@ -932,9 +951,6 @@ export default function App() {
               </button>
               <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#888", textAlign: "center" }}>{t.diffuseHint(DIFFUSE_DURATION)}</div>
 
-              <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", textAlign: "center", padding: "5px", background: "#060606", borderRadius: "3px", wordBreak: "break-all" }}>
-                <span style={{ color: "#aaa" }}>{t.cmdLabel}:</span> {isDiffusing ? cmdStr : "—"}
-              </div>
             </div>
           </div>
 
