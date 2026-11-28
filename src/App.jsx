@@ -66,7 +66,6 @@ const I18N = {
     emptyCta: "↑ Выберите язык программирования, чтобы начать",
     overlayText: "Выберите язык программирования на аромадиффузоре и вставьте перфокарту в щель устройства в нижней части",
     ok: "OK",
-    close: "ЗАКРЫТЬ",
     helpSteps: [
       "Выберите язык на аромадиффузоре и вставьте его перфокарту в щель внизу устройства.",
       "Выберите тот же язык на экране.",
@@ -74,7 +73,6 @@ const I18N = {
       "Программа анализирует код: комментарии и пустые строки «облегчают» аромат, вложенность и объём делают его гуще.",
       "Нажмите ▶ РАСПЫЛИТЬ. Через 10 секунд распыление остановится само.",
     ],
-    legendTitle: "Обозначения",
     legend: [
       ["▮", "Ползунок — сила аромата от 0 до 100. Значение считается по коду, но его можно поменять."],
       ["☠", "Запах кода — «горелый» аромат за ошибки и плохие практики (только Python)."],
@@ -153,7 +151,6 @@ const I18N = {
     emptyCta: "↑ Choose a programming language to begin",
     overlayText: "Choose a programming language on the aroma diffuser and insert the punch card into the slot at the bottom of the device",
     ok: "OK",
-    close: "CLOSE",
     helpSteps: [
       "Choose a language on the aroma diffuser and insert its punch card into the slot at the bottom of the device.",
       "Select the same language on screen.",
@@ -161,7 +158,6 @@ const I18N = {
       "The code is analyzed: comments and blank lines make the scent lighter, nesting and size make it denser.",
       "Press ▶ DIFFUSE. Diffusion stops automatically after 10 seconds.",
     ],
-    legendTitle: "Legend",
     legend: [
       ["▮", "Slider — scent strength from 0 to 100. Calculated from the code, but you can change it."],
       ["☠", "Code smell — a “burnt” scent added for bugs and bad practices (Python only)."],
@@ -606,7 +602,6 @@ export default function App() {
   const [serialCmd, setSerialCmd] = useState("");
   const [showCfg, setShowCfg] = useState(false);
   const [showOverlay, setShowOverlay] = useState(true);
-  const [showHelp, setShowHelp] = useState(false);
   // Staff mode: hidden from visitors. Toggle by holding the CODE.scent logo
   // for 2 seconds (or Ctrl+Shift+S). Not persisted — resets on reload.
   const [staff, setStaff] = useState(false);
@@ -717,15 +712,15 @@ export default function App() {
     return () => clearTimeout(tm);
   }, [isDiffusing, diffuseTimer, sendStop]);
 
-  // Esc / Enter close dialogs
+  // Esc / Enter close the start overlay
   useEffect(() => {
-    if (!showOverlay && !showHelp) return;
+    if (!showOverlay) return;
     const onKey = (e) => {
-      if (e.key === "Escape" || e.key === "Enter") { setShowOverlay(false); setShowHelp(false); }
+      if (e.key === "Escape" || e.key === "Enter") setShowOverlay(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showOverlay, showHelp]);
+  }, [showOverlay]);
 
   const selectLang = (k) => { if (isDiffusing) sendStop(); setIsDiffusing(false); setDiffuseTimer(0); setOverrides({}); setCustom(""); setMode("sample"); setSel(sel === k ? null : k); };
 
@@ -757,6 +752,7 @@ export default function App() {
           .sc-slider-col{min-width:48px!important}
           .sc-slider-track{height:100px!important;width:34px!important}
           .sc-serial-btns{flex-wrap:wrap!important}
+          .sc-steps{grid-template-columns:1fr!important}
           .sc-diffuse-btn>div{padding:18px!important}
         }
         @media(max-width:500px){
@@ -784,7 +780,6 @@ export default function App() {
             <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: CONN_COLORS[conn.status], letterSpacing: "1px" }}>{t.conn[conn.status]}</span>
           </button>
           <div style={{ display: "flex", gap: "6px" }}>
-            <button className="sc-focusable" onClick={() => setShowHelp(true)} style={iconBtn} title={t.help} aria-label={t.help}>?</button>
             {staff && <button className="sc-focusable" onClick={() => setShowCfg(!showCfg)} style={{ ...iconBtn, borderColor: showCfg ? "#888" : "#3a3a3a" }} title={t.settings} aria-label={t.settings} aria-expanded={showCfg}>⚙</button>}
             <button className="sc-focusable" onClick={() => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }} style={{ ...iconBtn, fontSize: "14px" }} title={t.fullscreen} aria-label={t.fullscreen}>⛶</button>
           </div>
@@ -847,6 +842,27 @@ export default function App() {
           )}
         </div>
       )}
+
+      {/* HOW IT WORKS */}
+      <section aria-label={t.help}>
+        <div style={{ padding: "12px 16px 0", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "1px" }}>{t.help}</div>
+        <ol className="sc-steps" style={{ listStyle: "none", padding: "6px 16px 0", display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "6px" }}>
+          {t.helpSteps.map((s, i) => (
+            <li key={i} style={{ display: "flex", gap: "8px", alignItems: "flex-start", background: "#0e0e0e", border: "1px solid #262626", borderRadius: "7px", padding: "8px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#ccc" }}>
+              <span style={{ flexShrink: 0, width: "22px", height: "22px", borderRadius: "50%", border: "1px solid #555", display: "flex", alignItems: "center", justifyContent: "center", color: "#eee", fontSize: "13px" }}>{i + 1}</span>
+              <span>{s}</span>
+            </li>
+          ))}
+        </ol>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px", padding: "8px 16px 0" }}>
+          {t.legend.map(([sym, txt], i) => (
+            <div key={i} style={{ display: "flex", gap: "6px", alignItems: "baseline", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#999" }}>
+              <span style={{ color: "#eee", flexShrink: 0 }}>{sym}</span>
+              <span>{txt}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* LANGUAGE CARDS */}
       <div style={{ padding: "12px 16px 0", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "1px" }}>{t.pickLang}</div>
@@ -993,34 +1009,6 @@ export default function App() {
         </div>
       )}
 
-      {/* HELP */}
-      {showHelp && (
-        <div onClick={() => setShowHelp(false)} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", animation: "fadeIn .25s" }}>
-          <div role="dialog" aria-modal="true" aria-label={t.help} onClick={(e) => e.stopPropagation()} style={{ background: "#161616", border: "1px solid #333", borderRadius: "12px", padding: "22px", maxWidth: "560px", width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
-            <h2 style={{ fontFamily: "var(--serif)", fontSize: "28px", fontWeight: 400, marginBottom: "14px" }}>{t.help}</h2>
-            <ol style={{ paddingLeft: "0", listStyle: "none", display: "flex", flexDirection: "column", gap: "10px" }}>
-              {t.helpSteps.map((s, i) => (
-                <li key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.5, color: "#ccc" }}>
-                  <span style={{ flexShrink: 0, width: "24px", height: "24px", borderRadius: "50%", border: "1px solid #555", display: "flex", alignItems: "center", justifyContent: "center", color: "#eee" }}>{i + 1}</span>
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ol>
-            <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "2px", margin: "18px 0 8px" }}>{t.legendTitle.toUpperCase()}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {t.legend.map(([sym, txt], i) => (
-                <div key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.5, color: "#bbb" }}>
-                  <span style={{ flexShrink: 0, minWidth: "40px", textAlign: "center", color: "#eee" }}>{sym}</span>
-                  <span>{txt}</span>
-                </div>
-              ))}
-            </div>
-            <div style={{ textAlign: "center", marginTop: "20px" }}>
-              <button autoFocus onClick={() => setShowHelp(false)} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "10px 36px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "18px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px" }}>{t.close}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
