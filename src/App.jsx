@@ -57,15 +57,13 @@ const I18N = {
     diffuseHint: (s) => `Распыление длится ${s} с. Нажмите ещё раз, чтобы остановить раньше.`,
     notConnected: "Диффузор не подключён — аромат не будет выпущен.",
     connectNow: "Подключить",
-    askStaff: "Пожалуйста, позовите сотрудника.",
-    staffOn: "Режим оператора включён",
-    staffOff: "Выйти из режима оператора",
     cmdLabel: "Команда USB",
     emptyLine1: "Мёртвые языки нельзя запустить.",
     emptyLine2: "Но можно вдохнуть.",
     emptyCta: "↑ Выберите язык программирования, чтобы начать",
     overlayText: "Выберите язык программирования на аромадиффузоре и вставьте перфокарту в щель устройства в нижней части",
     ok: "OK",
+    next: "ДАЛЕЕ →",
     helpSteps: [
       "Выберите язык на аромадиффузоре и вставьте его перфокарту в щель внизу устройства.",
       "Выберите тот же язык на экране.",
@@ -76,7 +74,8 @@ const I18N = {
     legend: [
       ["▮", "Ползунок — сила аромата от 0 до 100. Значение считается по коду, но его можно поменять."],
       ["☠", "Запах кода — «горелый» аромат за ошибки и плохие практики (только Python)."],
-      ["USB", "Состояние связи с диффузором: ОК — подключён, НЕТ — не подключён (позовите сотрудника)."],
+      ["⚙", "Настройки подключения и сервисные команды (для оператора)."],
+      ["USB", "Состояние связи с диффузором: ОК — подключён, НЕТ — не подключён."],
     ],
     smell: {
       brackets: (s) => `Несбалансированные скобки: ${s}`,
@@ -142,15 +141,13 @@ const I18N = {
     diffuseHint: (s) => `Diffusion lasts ${s} s. Press again to stop early.`,
     notConnected: "Diffuser not connected — no scent will be released.",
     connectNow: "Connect",
-    askStaff: "Please ask a member of staff.",
-    staffOn: "Staff mode on",
-    staffOff: "Exit staff mode",
     cmdLabel: "USB command",
     emptyLine1: "Dead languages can't be run.",
     emptyLine2: "But they can be inhaled.",
     emptyCta: "↑ Choose a programming language to begin",
     overlayText: "Choose a programming language on the aroma diffuser and insert the punch card into the slot at the bottom of the device",
     ok: "OK",
+    next: "NEXT →",
     helpSteps: [
       "Choose a language on the aroma diffuser and insert its punch card into the slot at the bottom of the device.",
       "Select the same language on screen.",
@@ -161,7 +158,8 @@ const I18N = {
     legend: [
       ["▮", "Slider — scent strength from 0 to 100. Calculated from the code, but you can change it."],
       ["☠", "Code smell — a “burnt” scent added for bugs and bad practices (Python only)."],
-      ["USB", "Link to the diffuser: OK — connected, OFF — not connected (ask staff)."],
+      ["⚙", "Connection settings and service commands (for staff)."],
+      ["USB", "Link to the diffuser: OK — connected, OFF — not connected."],
     ],
     smell: {
       brackets: (s) => `Unbalanced brackets: ${s}`,
@@ -601,18 +599,10 @@ export default function App() {
   const [serialCfg, setSerialCfg] = useState({ baudRate: "115200" });
   const [serialCmd, setSerialCmd] = useState("");
   const [showCfg, setShowCfg] = useState(false);
-  const [showOverlay, setShowOverlay] = useState(true);
-  // Staff mode: hidden from visitors. Toggle by holding the CODE.scent logo
-  // for 2 seconds (or Ctrl+Shift+S). Not persisted — resets on reload.
-  const [staff, setStaff] = useState(false);
-  const pressTimer = useRef(null);
-  const startPress = () => { clearTimeout(pressTimer.current); pressTimer.current = setTimeout(() => setStaff((v) => { if (v) setShowCfg(false); return !v; }), 2000); };
-  const endPress = () => clearTimeout(pressTimer.current);
-  useEffect(() => {
-    const onKey = (e) => { if (e.ctrlKey && e.shiftKey && (e.key === "S" || e.key === "s")) { e.preventDefault(); setStaff((v) => { if (v) setShowCfg(false); return !v; }); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Start popups: "help" (How it works) → "card" (choose language & insert
+  // punch card). "helpOnly" = opened from the ? button, closes after help.
+  const [overlay, setOverlay] = useState("help");
+  const advanceOverlay = () => setOverlay((o) => (o === "help" ? "card" : null));
 
   const serialConn = useSerialConnection();
   const conn = serialConn;
@@ -686,13 +676,6 @@ export default function App() {
     }
   };
 
-  // Header chip: connect when offline; when online open settings instead of
-  // disconnecting, so a visitor's stray tap can't drop the device link.
-  const handleConnChip = () => {
-    if (conn.status === CONN.connected || conn.status === CONN.connecting) setShowCfg(true);
-    else serialConn.connect(serialCfg);
-  };
-
   const DIFFUSE_DURATION = 10;
 
   const handleDiffuse = () => {
@@ -706,21 +689,21 @@ export default function App() {
     if (!isDiffusing || diffuseTimer <= 0) return;
     const tm = setTimeout(() => {
       const next = diffuseTimer - 1;
-      if (next <= 0) { sendStop(); setIsDiffusing(false); setDiffuseTimer(0); setOverrides({}); setShowOverlay(true); }
+      if (next <= 0) { sendStop(); setIsDiffusing(false); setDiffuseTimer(0); setOverrides({}); setOverlay("help"); }
       else setDiffuseTimer(next);
     }, 1000);
     return () => clearTimeout(tm);
   }, [isDiffusing, diffuseTimer, sendStop]);
 
-  // Esc / Enter close the start overlay
+  // Esc / Enter advance the start popups
   useEffect(() => {
-    if (!showOverlay) return;
+    if (!overlay) return;
     const onKey = (e) => {
-      if (e.key === "Escape" || e.key === "Enter") setShowOverlay(false);
+      if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); advanceOverlay(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showOverlay]);
+  }, [overlay]);
 
   const selectLang = (k) => { if (isDiffusing) sendStop(); setIsDiffusing(false); setDiffuseTimer(0); setOverrides({}); setCustom(""); setMode("sample"); setSel(sel === k ? null : k); };
 
@@ -752,7 +735,6 @@ export default function App() {
           .sc-slider-col{min-width:48px!important}
           .sc-slider-track{height:100px!important;width:34px!important}
           .sc-serial-btns{flex-wrap:wrap!important}
-          .sc-steps{grid-template-columns:1fr!important}
           .sc-diffuse-btn>div{padding:18px!important}
         }
         @media(max-width:500px){
@@ -764,8 +746,7 @@ export default function App() {
       {/* HEADER */}
       <header className="sc-header" style={{ padding: "16px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
-          <h1 onMouseDown={startPress} onMouseUp={endPress} onMouseLeave={endPress} onTouchStart={startPress} onTouchEnd={endPress} onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none",  fontFamily: "var(--serif)", fontSize: "32px", fontWeight: 300, letterSpacing: "3px", color: lang ? lang.color : "#888", transition: "color .5s" }}>CODE.scent</h1>
-          {staff && <button onClick={() => { setStaff(false); setShowCfg(false); }} style={{ ...serviceBtn, padding: "1px 6px", marginTop: "2px", color: "#e0c070", borderColor: "#c0a04066" }} title={t.staffOff}>● {t.staffOn} ✕</button>}
+          <h1 style={{  fontFamily: "var(--serif)", fontSize: "32px", fontWeight: 300, letterSpacing: "3px", color: lang ? lang.color : "#888", transition: "color .5s" }}>CODE.scent</h1>
           <p style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "2.5px" }}>{t.tagline}</p>
         </div>
         <div className="sc-header-right" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
@@ -774,20 +755,21 @@ export default function App() {
             <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: isDiffusing ? lang?.color : "#666", animation: isDiffusing ? "pulse 1.4s infinite" : "none" }} />
             <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: isDiffusing ? lang?.color : "#888", letterSpacing: "1px" }}>{isDiffusing ? t.diff.on : t.diff.off}</span>
           </div>
-          <button className="sc-focusable" onClick={staff ? handleConnChip : undefined} title={errText || t.connTitle[conn.status]} aria-label={t.connTitle[conn.status]}
-            style={{ cursor: staff ? "pointer" : "default",  display: "flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "12px", background: "#131313", border: `1px solid ${CONN_COLORS[conn.status]}66` }}>
+          <button className="sc-focusable" onClick={handleConnect} title={errText || t.connTitle[conn.status]} aria-label={t.connTitle[conn.status]}
+            style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "12px", background: "#131313", border: `1px solid ${CONN_COLORS[conn.status]}66` }}>
             <div style={{ width: "7px", height: "7px", borderRadius: "50%", background: CONN_COLORS[conn.status], animation: conn.status === CONN.connecting ? "pulse 0.8s infinite" : "none" }} />
             <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: CONN_COLORS[conn.status], letterSpacing: "1px" }}>{t.conn[conn.status]}</span>
           </button>
           <div style={{ display: "flex", gap: "6px" }}>
-            {staff && <button className="sc-focusable" onClick={() => setShowCfg(!showCfg)} style={{ ...iconBtn, borderColor: showCfg ? "#888" : "#3a3a3a" }} title={t.settings} aria-label={t.settings} aria-expanded={showCfg}>⚙</button>}
+            <button className="sc-focusable" onClick={() => setOverlay("helpOnly")} style={iconBtn} title={t.help} aria-label={t.help}>?</button>
+            <button className="sc-focusable" onClick={() => setShowCfg(!showCfg)} style={{ ...iconBtn, borderColor: showCfg ? "#888" : "#3a3a3a" }} title={t.settings} aria-label={t.settings} aria-expanded={showCfg}>⚙</button>
             <button className="sc-focusable" onClick={() => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }} style={{ ...iconBtn, fontSize: "14px" }} title={t.fullscreen} aria-label={t.fullscreen}>⛶</button>
           </div>
         </div>
       </header>
 
       {/* CONFIG */}
-      {staff && showCfg && (
+      {showCfg && (
         <div style={{ margin: "10px 16px", padding: "12px", background: "#131313", border: "1px solid #282828", borderRadius: "6px", animation: "fadeIn .25s" }}>
           <div style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#ddd", letterSpacing: "1px", marginBottom: "8px" }}>⚙ {t.settings}</div>
           <div className="sc-cfg-wrap" style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -842,27 +824,6 @@ export default function App() {
           )}
         </div>
       )}
-
-      {/* HOW IT WORKS */}
-      <section aria-label={t.help}>
-        <div style={{ padding: "12px 16px 0", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "1px" }}>{t.help}</div>
-        <ol className="sc-steps" style={{ listStyle: "none", padding: "6px 16px 0", display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "6px" }}>
-          {t.helpSteps.map((s, i) => (
-            <li key={i} style={{ display: "flex", gap: "8px", alignItems: "flex-start", background: "#0e0e0e", border: "1px solid #262626", borderRadius: "7px", padding: "8px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#ccc" }}>
-              <span style={{ flexShrink: 0, width: "22px", height: "22px", borderRadius: "50%", border: "1px solid #555", display: "flex", alignItems: "center", justifyContent: "center", color: "#eee", fontSize: "13px" }}>{i + 1}</span>
-              <span>{s}</span>
-            </li>
-          ))}
-        </ol>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px", padding: "8px 16px 0" }}>
-          {t.legend.map(([sym, txt], i) => (
-            <div key={i} style={{ display: "flex", gap: "6px", alignItems: "baseline", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#999" }}>
-              <span style={{ color: "#eee", flexShrink: 0 }}>{sym}</span>
-              <span>{txt}</span>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* LANGUAGE CARDS */}
       <div style={{ padding: "12px 16px 0", fontFamily: "var(--mono)", fontSize: "15px", color: "#999", letterSpacing: "1px" }}>{t.pickLang}</div>
@@ -951,10 +912,10 @@ export default function App() {
 
               {!isConnected && (
                 <div role="status" style={{ display: "flex", flexDirection: "column", gap: "6px", padding: "8px", background: "#1a1408", border: "1px solid #c0a04055", borderRadius: "5px" }}>
-                  <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#e0c070", lineHeight: 1.4 }}>⚠ {staff ? (errText || t.notConnected) : `${t.notConnected} ${t.askStaff}`}</span>
-                  {staff && <button onClick={() => serialConn.connect(serialCfg)} disabled={conn.status === CONN.connecting} style={{ ...serviceBtn, alignSelf: "flex-start", color: "#e0c070", borderColor: "#c0a04066" }}>
+                  <span style={{ fontFamily: "var(--mono)", fontSize: "15px", color: "#e0c070", lineHeight: 1.4 }}>⚠ {errText || t.notConnected}</span>
+                  <button onClick={() => serialConn.connect(serialCfg)} disabled={conn.status === CONN.connecting} style={{ ...serviceBtn, alignSelf: "flex-start", color: "#e0c070", borderColor: "#c0a04066" }}>
                     {conn.status === CONN.connecting ? "…" : t.connectNow}
-                  </button>}
+                  </button>
                 </div>
               )}
 
@@ -989,10 +950,43 @@ export default function App() {
         </div>
       )}
 
-      {/* START OVERLAY */}
-      {showOverlay && (
+      {/* POPUP 1: HOW IT WORKS */}
+      {(overlay === "help" || overlay === "helpOnly") && (
         <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "fadeIn .3s", padding: "16px" }}>
-          <div role="dialog" aria-modal="false" style={{ background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", padding: "24px 28px 28px", maxWidth: "380px", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
+          <div role="dialog" aria-modal="false" style={{ background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", padding: "24px 28px 28px", maxWidth: "560px", width: "100%", maxHeight: "92vh", overflowY: "auto", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
+              <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
+            </div>
+            <h2 style={{ fontFamily: "var(--serif)", fontSize: "28px", fontWeight: 400, marginBottom: "14px" }}>{t.help}</h2>
+            <ol style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "10px", textAlign: "left" }}>
+              {t.helpSteps.map((st, i) => (
+                <li key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.5, color: "#ccc" }}>
+                  <span style={{ flexShrink: 0, width: "24px", height: "24px", borderRadius: "50%", border: "1px solid #555", display: "flex", alignItems: "center", justifyContent: "center", color: "#eee" }}>{i + 1}</span>
+                  <span>{st}</span>
+                </li>
+              ))}
+            </ol>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "16px 0 22px", textAlign: "left", borderTop: "1px solid #2a2a2a", paddingTop: "12px" }}>
+              {t.legend.map(([sym, txt], i) => (
+                <div key={i} style={{ display: "flex", gap: "10px", fontFamily: "var(--mono)", fontSize: "15px", lineHeight: 1.45, color: "#aaa" }}>
+                  <span style={{ flexShrink: 0, minWidth: "34px", textAlign: "center", color: "#eee" }}>{sym}</span>
+                  <span>{txt}</span>
+                </div>
+              ))}
+            </div>
+            <button autoFocus onClick={advanceOverlay} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#333"; e.currentTarget.style.borderColor = "#888"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "#222"; e.currentTarget.style.borderColor = "#555"; }}>
+              {overlay === "help" ? t.next : t.ok}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP 2: CHOOSE LANGUAGE ON DIFFUSER + INSERT PUNCH CARD */}
+      {overlay === "card" && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "fadeIn .3s", padding: "16px" }}>
+          <div role="dialog" aria-modal="false" style={{ background: "#1a1a1a", border: "1px solid #333", borderRadius: "12px", padding: "24px 28px 28px", maxWidth: "380px", width: "100%", maxHeight: "92vh", overflowY: "auto", textAlign: "center", pointerEvents: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.6)" }}>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
               <UiLangToggle value={uiLang} onChange={setUiLang} label={t.langSwitch} />
             </div>
@@ -1000,7 +994,7 @@ export default function App() {
             <p style={{ fontFamily: "var(--serif)", fontSize: "22px", color: "#e8e8e8", lineHeight: 1.5, marginBottom: "24px" }}>
               {t.overlayText}
             </p>
-            <button autoFocus onClick={() => setShowOverlay(false)} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
+            <button autoFocus onClick={advanceOverlay} style={{ background: "#222", border: "2px solid #555", borderRadius: "8px", padding: "12px 48px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: "20px", fontWeight: 700, color: "#e8e8e8", letterSpacing: "3px", transition: "all .2s" }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "#333"; e.currentTarget.style.borderColor = "#888"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "#222"; e.currentTarget.style.borderColor = "#555"; }}>
               {t.ok}
